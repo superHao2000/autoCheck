@@ -144,7 +144,11 @@ def format_notification(summary: dict[str, dict]) -> str:
         for detail in result.get("details", []):
             account_name = detail.get("username") or "账号"
             state = "✓" if detail.get("success") else "✗"
-            message = _safe_notification_message(detail.get("message"))
+            message = (
+                _safe_notification_message(detail.get("message"))
+                if detail.get("success")
+                else "签到失败"
+            )
             lines.append(f"  {state} {account_name}：{message}")
         sections.append("\n".join(lines))
 
