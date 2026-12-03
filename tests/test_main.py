@@ -29,8 +29,8 @@ class RunnerTests(unittest.TestCase):
     def test_result_validator_rejects_inconsistent_counts(self):
         self.assertFalse(main.is_valid_result({"total": 1, "success": 1, "failed": 1, "details": []}, 1))
 
-    def test_notification_includes_account_results_and_failure_reason(self):
-        """通知应包含账号级成功信息和不会暴露凭据的失败原因。"""
+    def test_notification_shows_generic_failure_without_failure_details(self):
+        """通知应保留成功结果，但失败账号只显示通用失败提示。"""
         content = main.format_notification(
             {
                 "GlaDos": {
@@ -58,8 +58,10 @@ class RunnerTests(unittest.TestCase):
         self.assertIn("GlaDos：成功 1/1", content)
         self.assertIn("✓ 账号1：本次获得 1 积分", content)
         self.assertIn("YuChen：成功 1/2，失败 1", content)
-        self.assertIn("✗ user_b：登录失败，token=已隐藏", content)
+        self.assertIn("✗ user_b：签到失败", content)
         self.assertIn("签到汇总：成功 2，失败 1", content)
+        self.assertNotIn("登录失败", content)
+        self.assertNotIn("token", content)
         self.assertNotIn("private-value", content)
 
     def test_notification_message_is_length_limited(self):
