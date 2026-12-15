@@ -15,7 +15,7 @@
 
 ## 快速开始
 
-要求：Python 3.9+。
+要求：Python 3.10+。
 
 ```powershell
 cd E:\Code\Github\autoCheck
@@ -23,6 +23,14 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe main.py
 ```
+
+不同服务之间可以并行执行，以减少多个站点连续等待造成的总耗时：
+
+```powershell
+.\.venv\Scripts\python.exe main.py --parallel
+```
+
+同一服务内的账号仍按顺序执行，并保留重试和账号切换等待。
 
 程序会自动发现 `checkin/` 下的服务模块：已配置账号的服务会执行，未配置的服务会跳过。
 
@@ -38,7 +46,7 @@ config/
     ├── yuchen.example.json
     ├── glados.example.json
     ├── airport.example.json
-    └── javbus.example.json
+    ├── javbus.example.json
     └── push.example.json
 ```
 

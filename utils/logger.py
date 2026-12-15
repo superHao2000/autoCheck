@@ -8,11 +8,11 @@ import sys
 # 在模块加载时只初始化日志格式，不读取业务配置。
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    stream=sys.stdout
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    stream=sys.stdout,
 )
 
-log = logging.getLogger('autocheck')
+log = logging.getLogger("autocheck")
 
 
-__all__ = ['log']
+__all__ = ["log"]

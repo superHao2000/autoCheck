@@ -1,7 +1,7 @@
-"""工具包：对外转导出统一日志对象和辅助模块。"""
+"""工具包：提供统一日志对象和运行时配置模块。"""
 
-# 日志的处理器、等级和输出格式仅由 logger 模块配置，避免重复初始化。
-from utils.logger import log
+from . import config
+from .logger import log
 
 
-__all__ = ['log', 'config']
+__all__ = ["config", "log"]
