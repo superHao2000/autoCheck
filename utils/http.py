@@ -1,0 +1,5 @@
+"""HTTP 请求使用的公共常量。"""
+
+CHECKIN_TIMEOUT = 30
+NOTIFICATION_TIMEOUT = 15
+DEFAULT_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
