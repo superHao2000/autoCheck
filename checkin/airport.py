@@ -54,11 +54,6 @@ def _login_succeeded(
     return "登录成功" in response.text or "success" in response.text.lower()
 
 
-def _login_failure(response: requests.Response) -> CheckinResult:
-    """构造登录失败结果，限制旧版 HTML 正文长度。"""
-    return {"success": False, "message": f"登录失败: {response.text[:50]}"}
-
-
 def checkin(base_url: str, email: str, password: str) -> CheckinResult:
     """登录 AirPort 站点并签到，兼容 JSON 与旧版文本响应。"""
     base_url = base_url.rstrip("/")
@@ -102,7 +97,7 @@ def checkin(base_url: str, email: str, password: str) -> CheckinResult:
             return result
 
         if not _login_succeeded(login_response, login_data, has_login_json):
-            return _login_failure(login_response)
+            return {"success": False, "message": f"登录失败: {login_response.text[:50]}"}
 
         # 仅在登录确认成功后请求签到接口。
         checkin_response = session.post(checkin_url, timeout=CHECKIN_TIMEOUT)

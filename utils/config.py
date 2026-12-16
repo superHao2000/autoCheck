@@ -58,20 +58,15 @@ def read_json(path: Path) -> Any:
         raise ValueError(f"配置文件格式错误: {path}") from exc
 
 
-def _shared_account_fields(value: dict[str, Any], service: str) -> dict[str, Any]:
-    """提取该服务允许在账号组顶层共享的非空字段。"""
-    return {
-        field: value[field]
-        for field in SERVICE_SHARED_FIELDS.get(service, ())
-        if value.get(field)
-    }
-
-
 def _accounts_from_value(value: Any, source: str, service: str) -> list[Account]:
     """校验账号列表格式，并合并顶层标准共享字段。"""
     shared_fields: dict[str, Any] = {}
     if isinstance(value, dict):
-        shared_fields = _shared_account_fields(value, service)
+        shared_fields = {
+            field: value[field]
+            for field in SERVICE_SHARED_FIELDS.get(service, ())
+            if value.get(field)
+        }
         value = value.get("accounts", [])
 
     if value is None:
