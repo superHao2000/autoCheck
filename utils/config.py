@@ -21,6 +21,7 @@ SERVICE_SHARED_FIELDS: dict[str, tuple[str, ...]] = {
     "YuChen": ("url",),
     "GlaDos": ("url",),
     "JavBus": ("url",),
+    "Sub2API": ("url",),
 }
 
 # 用于判断同一服务中的同一账号。字段值不会写入日志，避免泄露凭据。
@@ -29,6 +30,7 @@ SERVICE_ACCOUNT_ID_FIELDS: dict[str, tuple[str, ...]] = {
     "GlaDos": ("url", "cookies"),
     "AirPort": ("base_url", "email"),
     "JavBus": ("url", "cookies"),
+    "Sub2API": ("url", "email"),
 }
 
 

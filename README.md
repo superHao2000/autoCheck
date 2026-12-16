@@ -1,6 +1,6 @@
 # AutoCheck
 
-轻量的多服务签到工具。目前内置 YuChen、GlaDos、AirPort 与 JavBus；每个服务独立运行，单个账号或服务失败不会阻断其余任务。
+轻量的多服务签到工具。目前内置 YuChen、GlaDos、AirPort、JavBus 与 Sub2API 兼容签到；每个服务独立运行，单个账号或服务失败不会阻断其余任务。
 
 ## 支持的网站
 
@@ -10,8 +10,10 @@
 | GlaDos    | Railgun 网络服务与用户账户管理平台。           | 调用官方签到接口并显示积分。   | 站点首页 URL、登录 Cookie |
 | AirPort   | 泛指机场订阅服务面板；具体站点由用户自行填写。 | 登录面板后请求用户签到接口。   | 站点地址、邮箱、密码     |
 | JavBus    | 影片资料检索网站。                             | 向站点签到地址发送已登录会话。 | 站点地址与登录 Cookie    |
+| Sub2API   | 使用 Sub2API 签到接口的 AI 中转站面板。       | 登录后读取签到状态，再领取每日奖励。 | 站点地址、邮箱、密码 |
 
 > 不同 AirPort 站点的接口实现可能不同；本项目当前适配 `/auth/login` 和 `/user/checkin` 路径。请仅对你有权使用的账户和站点执行签到。
+> Sub2API 衍生站点也可能修改签到路由；当前适配 `/api/v1/auth/login` 与 `/api/v1/redeem/checkin`，可用于 APIFuli 及采用相同接口的站点。它使用登录访问令牌，创建模型调用用的 API Key 不能代替登录凭据。若站点启用了验证码或额外验证，自动登录会明确失败，不会尝试绕过验证。
 
 ## 快速开始
 
@@ -47,6 +49,7 @@ config/
     ├── glados.example.json
     ├── airport.example.json
     ├── javbus.example.json
+    ├── sub2api.example.json
     └── push.example.json
 ```
 
@@ -54,6 +57,12 @@ config/
 
 ```powershell
 Copy-Item config/services/yuchen.example.json config/yuchen.json
+```
+
+Sub2API 兼容站点使用对应模板：
+
+```powershell
+Copy-Item config/services/sub2api.example.json config/sub2api.json
 ```
 
 ```json
@@ -76,6 +85,7 @@ Copy-Item config/services/yuchen.example.json config/yuchen.json
 | GlaDos  | `config/glados.json`  | `url`、`cookies`                    |
 | AirPort | `config/airport.json` | `base_url`、`email`、`password` |
 | JavBus  | `config/javbus.json`  | `url`、`cookies`                  |
+| Sub2API | `config/sub2api.json` | `url`、`email`、`password`       |
 
 每个文件均支持多账号：将多个对象加入 `accounts` 数组即可。
 
@@ -84,6 +94,9 @@ YuChen 的多个账号共用同一站点时，可将 `url` 写在顶层；账号
 GlaDos 的多个账号同样可将 `url` 写在顶层（例如 `https://railgun.info`），各账号只需填写 `cookies`；账号内单独填写的 `url` 会覆盖顶层值。签到成功日志会显示本次获得积分和当前总积分。
 
 JavBus 的多个账号也支持顶层共享 `url`（模板默认 `https://www.javbus.com`），各账号只需填写 `cookies`；账号内单独填写的 `url` 会覆盖顶层值。该服务访问已登录论坛首页触发自动签到，不调用当前会返回年龄验证页面的 `/checkin` 地址。成功日志会显示本次与当前金钱/里程，以及按每日登录 `+1` 里程估算的下一等级剩余天数。
+
+Sub2API 的多个账号也支持顶层共享 `url`，账号分别填写邮箱和密码。签到按北京时间读取当月状态，只有尚未签到时才提交领取请求。成功日志和通知会显示奖励、连续签到天数和当前余额。
+账号密码会发送到配置的中转站登录接口，配置站点地址时应使用 HTTPS。
 
 > 配置仅接受上表列出的标准字段名；`user`、`pass`、`cookie`、`site_url` 等旧字段不会自动转换，缺少标准字段的账号会被该服务跳过。
 
@@ -113,6 +126,9 @@ JavBus 的多个账号也支持顶层共享 `url`（模板默认 `https://www.ja
 {
   "yuchen": [
     {"url": "https://your-site.example/checkin", "username": "user", "password": "secret"}
+  ],
+  "sub2api": [
+    {"url": "https://your-sub2api-panel.example", "email": "user@example.com", "password": "secret"}
   ],
   "example": [
     {"token": "secret"}
@@ -157,6 +173,7 @@ Copy-Item config/services/push.example.json config/push.json
 .\.venv\Scripts\python.exe -m tests.test_glados
 .\.venv\Scripts\python.exe -m tests.test_airport
 .\.venv\Scripts\python.exe -m tests.test_javbus
+.\.venv\Scripts\python.exe -m tests.test_sub2api
 ```
 
 汇总测试只读取所有本地 JSON，不读取环境变量，也不发送通知：
@@ -178,6 +195,7 @@ GitHub Actions 工作流每天 UTC 00:00 执行，也支持手动触发。请在
 | `GLADOS_ACCOUNTS`    | GlaDos 账号数组        |
 | `AIRPORT_ACCOUNTS`   | AirPort 账号数组       |
 | `JAVBUS_ACCOUNTS`    | JavBus 账号数组        |
+| `SUB2API_ACCOUNTS`   | Sub2API 账号数组       |
 | `AUTOCHECK_ACCOUNTS` | 任意服务的聚合账号对象 |
 | `PUSH_CONFIG`        | 推送配置对象           |
 | `USER_AGENT`         | 全局 User-Agent        |
