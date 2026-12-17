@@ -1,6 +1,6 @@
 # AutoCheck
 
-轻量的多服务签到工具。目前内置 YuChen、GlaDos、AirPort 与 JavBus；每个服务独立运行，单个账号或服务失败不会阻断其余任务。
+轻量的多服务签到工具。目前内置 YuChen、GlaDos、AirPort、JavBus 与 Sub2API 兼容签到；每个服务独立运行，单个账号或服务失败不会阻断其余任务。
 
 ## 支持的网站
 
@@ -10,8 +10,10 @@
 | GlaDos    | Railgun 网络服务与用户账户管理平台。           | 调用官方签到接口并显示积分。   | 站点首页 URL、登录 Cookie |
 | AirPort   | 泛指机场订阅服务面板；具体站点由用户自行填写。 | 登录面板后请求用户签到接口。   | 站点地址、邮箱、密码     |
 | JavBus    | 影片资料检索网站。                             | 向站点签到地址发送已登录会话。 | 站点地址与登录 Cookie    |
+| Sub2API   | 使用 Sub2API 签到接口的 AI 中转站面板。       | 登录后读取签到状态，再领取每日奖励。 | 站点地址、邮箱、密码 |
 
 > 不同 AirPort 站点的接口实现可能不同；本项目当前适配 `/auth/login` 和 `/user/checkin` 路径。请仅对你有权使用的账户和站点执行签到。
+> Sub2API 衍生站点也可能修改签到路由；当前适配 `/api/v1/auth/login` 与 `/api/v1/redeem/checkin`，可用于 APIFuli 及采用相同接口的站点。它使用登录访问令牌，创建模型调用用的 API Key 不能代替登录凭据。若站点启用了验证码或额外验证，自动登录会明确失败，不会尝试绕过验证。
 
 ## 快速开始
 
@@ -47,6 +49,7 @@ config/
     ├── glados.example.json
     ├── airport.example.json
     ├── javbus.example.json
+    ├── sub2api.example.json
     └── push.example.json
 ```
 
@@ -54,6 +57,12 @@ config/
 
 ```powershell
 Copy-Item config/services/yuchen.example.json config/yuchen.json
+```
+
+Sub2API 兼容站点使用对应模板：
+
+```powershell
+Copy-Item config/services/sub2api.example.json config/sub2api.json
 ```
 
 ```json
@@ -76,6 +85,7 @@ Copy-Item config/services/yuchen.example.json config/yuchen.json
 | GlaDos  | `config/glados.json`  | `url`、`cookies`                    |
 | AirPort | `config/airport.json` | `base_url`、`email`、`password` |
 | JavBus  | `config/javbus.json`  | `url`、`cookies`                  |
+| Sub2API | `config/sub2api.json` | `url`、`email`、`password`       |
 
 每个文件均支持多账号：将多个对象加入 `accounts` 数组即可。
 
@@ -84,6 +94,9 @@ YuChen 的多个账号共用同一站点时，可将 `url` 写在顶层；账号
 GlaDos 的多个账号同样可将 `url` 写在顶层（例如 `https://railgun.info`），各账号只需填写 `cookies`；账号内单独填写的 `url` 会覆盖顶层值。签到成功日志会显示本次获得积分和当前总积分。
 
 JavBus 的多个账号也支持顶层共享 `url`（模板默认 `https://www.javbus.com`），各账号只需填写 `cookies`；账号内单独填写的 `url` 会覆盖顶层值。该服务访问已登录论坛首页触发自动签到，不调用当前会返回年龄验证页面的 `/checkin` 地址。成功日志会显示本次与当前金钱/里程，以及按每日登录 `+1` 里程估算的下一等级剩余天数。
+
+Sub2API 的多个账号也支持顶层共享 `url`，账号分别填写邮箱和密码。签到按北京时间读取当月状态，只有尚未签到时才提交领取请求。成功日志和通知会显示奖励、连续签到天数和当前余额。
+账号密码会发送到配置的中转站登录接口，配置站点地址时应使用 HTTPS。
 
 > 配置仅接受上表列出的标准字段名；`user`、`pass`、`cookie`、`site_url` 等旧字段不会自动转换，缺少标准字段的账号会被该服务跳过。
 
@@ -97,7 +110,7 @@ JavBus 的多个账号也支持顶层共享 `url`（模板默认 `https://www.ja
 
 同一服务的账号会按上述顺序保留；重复账号只保留优先级更高的一项，日志会提示检测到重复账号，但不会输出账号或凭据。三个来源都没有有效账号时，服务才会被跳过。
 
-> 此优先级仅适用于 `main.py`、GitHub Actions 和青龙的生产运行；`Test` 分支中的本地真实测试只读取本地 JSON，不读取环境变量。
+> 此优先级仅适用于 `main.py`、GitHub Actions 和青龙的生产运行；下方的本地真实测试只读取本地 JSON，不读取环境变量。
 
 单服务环境变量的值是 JSON 数组：
 
@@ -113,6 +126,9 @@ JavBus 的多个账号也支持顶层共享 `url`（模板默认 `https://www.ja
 {
   "yuchen": [
     {"url": "https://your-site.example/checkin", "username": "user", "password": "secret"}
+  ],
+  "sub2api": [
+    {"url": "https://your-sub2api-panel.example", "email": "user@example.com", "password": "secret"}
   ],
   "example": [
     {"token": "secret"}
@@ -130,24 +146,41 @@ Copy-Item config/services/push.example.json config/push.json
 
 也可在调度器中使用 `PUSH_CONFIG` 环境变量传入同样的 JSON 对象。
 
-通知正文会显示已执行服务的成功数、每个账号的签到结果，以及服务返回的积分或里程信息。失败账号只显示“签到失败”，不会在通知中展示具体失败原因；密码、Cookie 和 Token 不会写入通知。
+通知正文会显示已执行服务的成功数、每个账号的签到结果，以及服务返回的积分或里程信息。失败账号会显示经过安全清理的失败原因；密码、Cookie 和 Token 不会写入通知。
 
-## 运行与开发流程
+## 运行与测试
 
-`master` 是生产分支，保留签到、配置和通知代码；完整代码、测试以及 `.agents/`、`AGENTS.md` 等开发资料保留在 `Test` 分支。
+`Test` 保留完整代码和测试，是后续开发的集成分支；`master` 只保留生产内容。
+所有功能、修复和重构均从 `Test` 创建开发分支，验证后先合并回 `Test`。
+发布到 `master` 时，在合并提交前排除 `tests/`、其他测试文件及仅用于测试的配置，解决测试文件冲突时保持生产分支删除。
+每次发布均检查排除范围；不将生产分支的测试删除操作回合到 `Test`。
+创建提交、合并提交及推送仍按 `AGENTS.md` 逐次取得授权。
+
+### 离线测试
+
+离线测试使用 Mock 验证请求和解析逻辑，不读取真实配置，也不会访问网站：
 
 ```powershell
-.\.venv\Scripts\python.exe main.py
+.\.venv\Scripts\python.exe -m unittest discover -s tests -t . -v
 ```
 
-后续开发统一采用以下流程：
+### 本地真实签到
 
-1. 从 `Test` 创建功能或修复分支。
-2. 在功能分支修改代码并执行离线测试，再合并回 `Test`。
-3. 在 `Test` 完成验证后，将生产变更合并到 `master`；提交前移除 `tests/`、`.agents/` 和 `AGENTS.md`，并检查其他新增测试文件及仅用于测试的配置。
-4. 检查生产入口和暂存差异后提交。若合并出现测试文件的修改/删除冲突，在 `master` 保持这些文件删除。
+直接运行一个服务的测试文件时，只读取该服务对应的本地 JSON，不读取环境变量，也不会发送通知：
 
-测试文件和智能体开发资料的删除只属于生产分支，不向 `Test` 回合该删除操作。每次同步都需要检查排除范围；普通 Git 合并不会自动保证测试文件始终缺席。
+```powershell
+.\.venv\Scripts\python.exe -m tests.test_yuchen
+.\.venv\Scripts\python.exe -m tests.test_glados
+.\.venv\Scripts\python.exe -m tests.test_airport
+.\.venv\Scripts\python.exe -m tests.test_javbus
+.\.venv\Scripts\python.exe -m tests.test_sub2api
+```
+
+汇总测试只读取所有本地 JSON，不读取环境变量，也不发送通知：
+
+```powershell
+.\.venv\Scripts\python.exe main.py --local-only
+```
 
 文件不存在、账号为空或 JSON 格式错误时，程序会输出原因并跳过受影响的服务。
 登录或签到遇到超时、网络错误、限流、服务异常等临时失败时，每个账号最多重试 3 次；成功后立即停止重试。密码错误、Cookie 失效等明确的鉴权失败不会重试。重试及多账号切换前会随机等待 5–10 秒，通知只显示每个账号的最终结果。
@@ -162,6 +195,7 @@ GitHub Actions 工作流每天 UTC 00:00 执行，也支持手动触发。请在
 | `GLADOS_ACCOUNTS`    | GlaDos 账号数组        |
 | `AIRPORT_ACCOUNTS`   | AirPort 账号数组       |
 | `JAVBUS_ACCOUNTS`    | JavBus 账号数组        |
+| `SUB2API_ACCOUNTS`   | Sub2API 账号数组       |
 | `AUTOCHECK_ACCOUNTS` | 任意服务的聚合账号对象 |
 | `PUSH_CONFIG`        | 推送配置对象           |
 | `USER_AGENT`         | 全局 User-Agent        |
@@ -191,7 +225,7 @@ def run(accounts: list) -> dict:
     return run_accounts(SERVICE_NAME, accounts, ACCOUNT_FIELDS, checkin)
 ```
 
-在从 `Test` 创建的开发分支中添加 `config/services/example.example.json` 模板，并为该服务补充独立离线测试；同步到 `master` 时排除测试文件。真实 `config/example.json` 会被现有 Git 忽略规则保护。`run_accounts()` 会校验标准必填字段，单账号异常不会阻断后续账号。
+再添加 `config/services/example.example.json` 模板，并为该服务补充独立离线测试。真实 `config/example.json` 会被现有 Git 忽略规则保护。`run_accounts()` 会校验标准必填字段，单账号异常不会阻断后续账号。
 
 ## 安全说明
 
