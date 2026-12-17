@@ -150,10 +150,12 @@ Copy-Item config/services/push.example.json config/push.json
 
 ## 运行与测试
 
-`Test` 保留完整代码和测试，是后续开发的集成分支；`master` 只保留生产内容。
-所有功能、修复和重构均从 `Test` 创建开发分支，验证后先合并回 `Test`。
-发布到 `master` 时，在合并提交前排除 `tests/`、其他测试文件及仅用于测试的配置，解决测试文件冲突时保持生产分支删除。
-每次发布均检查排除范围；不将生产分支的测试删除操作回合到 `Test`。
+`Test` 保留完整代码、测试和智能体资料，是后续开发的集成分支；`master` 保留生产文件及执行同步所需的 GitHub Actions 工作流。
+所有功能、修复和重构均从 `Test` 创建开发分支，验证后先合并回 `Test`。推送到远端 `Test` 后，GitHub Actions 会在只读作业中验证该提交；测试通过后，独立的写入作业逐条生成生产镜像提交并推送到 `master`。
+镜像提交保留来源提交的作者和说明，并附加来源 SHA。只修改测试或开发资料的提交会生成空镜像提交，以保留提交记录；`tests/`、`.agents/`、根目录 `AGENTS.md` 和测试专用配置不会进入 `master`。生产配置模板 `config/services/*.example.json` 会同步。
+`.github/workflows/test-push-signal.yml` 位于 `Test`，只报告分支更新。`.github/workflows/sync-test-to-master.yml` 与 `.github/scripts/sync_test_to_master.py` 位于默认分支 `master`，作为可信发布自动化单独维护，不随 `Test` 文件树更新。发布工作流在只读作业中验证来源提交，再由独立写入作业把 `Test` 提交作为 Git 数据读取并推送生产镜像。
+
+首次启用时，先将发布工作流和同步脚本单独安装到 `master`。该安装提交的说明需包含 `AutoCheck-Test-Commit: 6f2c5051ff78d5bce10e2931151677ecef21f64f`，用来把现有 `Test` 基线映射到安装提交。之后再将验证信号工作流推送到 `Test`。在 GitHub Actions 仓库设置中允许工作流令牌写入内容，并确认 `master` 的分支保护规则允许该工作流推送。修改同步机制时需单独审查并更新生产分支。
 创建提交、合并提交及推送仍按 `AGENTS.md` 逐次取得授权。
 
 ### 离线测试

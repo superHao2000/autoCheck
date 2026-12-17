@@ -10,8 +10,10 @@
 ## 分支流程
 
 - 新功能、修复和重构从 `Test` 创建开发分支，验证后合回 `Test`。
-- 发布时将已验证的生产改动同步到 `master`，排除 `tests/`、`.agents/`、根目录 `AGENTS.md` 及测试专用配置。
-- `master` 上的排除操作不合回 `Test`；生产分支上的修复按需选择性同步。
+- 推送到远端 `Test` 后，GitHub Actions 在只读作业中验证该提交；测试通过后由独立写入作业按提交逐条同步生产文件到 `master`，保留来源作者和提交说明。
+- 同步排除 `tests/`、`.agents/`、根目录 `AGENTS.md` 和测试专用配置；只改这些排除内容的来源提交保留为空镜像提交。
+- `.github/workflows/test-push-signal.yml` 只存在于 `Test` 并触发验证；`.github/workflows/sync-test-to-master.yml` 和 `.github/scripts/sync_test_to_master.py` 由 `master` 单独维护，作为可信发布基础设施，不从 `Test` 覆盖。
+- 同步器基于固定基线及来源 SHA 映射推进；检测到历史重写、未映射父提交或非快进时必须停止，不得强制推送。
 - 操作前检查分支与工作区，保留用户已有改动。
 
 ## 服务与配置

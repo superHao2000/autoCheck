@@ -1,0 +1,16 @@
+name: Test push signal
+
+on:
+  push:
+    branches:
+      - Test
+
+permissions:
+  contents: read
+
+jobs:
+  signal:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report the Test push
+        run: echo "A Test branch update is ready for trusted validation."
